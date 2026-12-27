@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-parchment: #faf5eb;
+  --color-ochre: #e9cd92;
+  --color-ochre-soft: #efe3c8;
+  --color-sage: #c7dcd7;
+  --color-ivory: #fbf8f1;
+  --color-pine: #1a6b66;
+  --color-pine-dark: #13504c;
+  --color-pine-soft: #d9eae5;
+  --color-charcoal: #222222;
+  --color-stone: #474642;
+  --color-hairline: #c7bfa9;
+  --color-terracotta: #9b3b26;
+  --color-terracotta-soft: #f5e1db;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #faf5eb;
+    color: #222222;
+    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #faf5eb;
+    color: #222222;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1a6b66;
+    outline-offset: 2px;
+  }
+}
+
+.card-diag-a {
+  border-radius: 24px 0 24px 0;
+}
+
+.card-diag-b {
+  border-radius: 0 24px 0 24px;
+}
+
+.callout-diag {
+  border-radius: 16px 0 16px 0;
+}
+
+.micro-label {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Custom flat-vector range slider */
+input[type="range"].flat-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 9999px;
+  background: #e9cd92;
+  border: 1px solid #222222;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].flat-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #1a6b66;
+  border: 2px solid #222222;
+  cursor: pointer;
+}
+
+input[type="range"].flat-slider::-webkit-slider-thumb:hover {
+  background: #13504c;
+}
+
+input[type="range"].flat-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #1a6b66;
+  border: 2px solid #222222;
+  cursor: pointer;
+}
+
+input[type="range"].flat-slider::-moz-range-thumb:hover {
+  background: #13504c;
+}
+
+/* Flat subtle 3D-free flipcard animation */
+.flip-scene {
+  perspective: 1200px;
+}
+
+.flip-panel {
+  transition: transform 0.25s ease, opacity 0.2s ease;
+}
+
+/* Horizontal quiz step transition */
+@keyframes slideReveal {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-reveal {
+  animation: slideReveal 0.24s ease-out both;
+}
