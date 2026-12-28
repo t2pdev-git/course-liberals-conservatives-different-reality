@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { RotateCcw } from "lucide-react";
+import { AccountControl } from "@/components/auth/AccountControl";
 import {
   CHECKPOINT_IDS,
   TOTAL_CHECKPOINTS,
@@ -91,7 +92,8 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <AccountControl />
             <span className="hidden rounded-full border border-hairline bg-ivory px-3 py-1 text-xs font-bold text-charcoal md:inline-flex">
               {overallPct}% complete
             </span>

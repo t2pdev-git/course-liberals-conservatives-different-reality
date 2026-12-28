@@ -91,8 +91,16 @@ const CAMPAIGN_ROWS = [
 ];
 
 export function Act2Interactive() {
-  const { state, markCheckpoint, setFoundationScore, applyTastePreset } =
-    useCourseProgress();
+  const {
+    state,
+    markCheckpoint,
+    setFoundationScore,
+    applyTastePreset,
+    communityStats,
+    authConfigured,
+    user,
+  } = useCourseProgress();
+  const communityTaste = communityStats.tasteProfile;
   const [selectedLetter, setSelectedLetter] = useState("W");
   const [ethicsFilter, setEthicsFilter] = useState<"All" | "Autonomy" | "Community" | "Divinity">("All");
   const [activeFoundation, setActiveFoundation] = useState<FoundationId>("care");
@@ -401,10 +409,29 @@ export function Act2Interactive() {
               ))}
             </div>
             <div className="lg:col-span-7">
-              <MoralPaletteSvg profile={state.tasteProfile} />
+              <MoralPaletteSvg
+                profile={state.tasteProfile}
+                communityAverage={
+                  communityTaste.respondents > 0 ? communityTaste.averages : null
+                }
+              />
               <p className="mt-2 text-center text-[11px] text-stone">
                 Presets illustrate the qualitative shapes discussed in Chapters 10 &amp; 12
                 (not exact survey scores). Slide any bar to customize your own taste profile.
+                {communityTaste.respondents > 0 && (
+                  <>
+                    {" "}
+                    Dashed markers show the average of{" "}
+                    <strong className="text-charcoal">
+                      {communityTaste.respondents}
+                    </strong>{" "}
+                    signed-in{" "}
+                    {communityTaste.respondents === 1 ? "learner" : "learners"}.
+                  </>
+                )}
+                {authConfigured && !user && (
+                  <> Sign in to include your profile in the community average.</>
+                )}
               </p>
             </div>
           </div>

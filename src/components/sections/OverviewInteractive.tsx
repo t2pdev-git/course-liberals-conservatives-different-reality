@@ -9,6 +9,7 @@ import { YouTubeFacade } from "@/components/ui/YouTubeFacade";
 import { ElephantRiderSvg } from "@/components/visuals/FlatIllustrations";
 import {
   CHECKPOINT_IDS,
+  type SalVote,
   useCourseProgress,
 } from "@/context/CourseProgressContext";
 import {
@@ -17,8 +18,6 @@ import {
   VIDEO_META,
   youtubeTimestampUrl,
 } from "@/data/videoData";
-
-type SalVote = "wrong" | "gross" | "fine" | null;
 
 const SAL_RESPONSES: Record<Exclude<SalVote, null>, { heading: string; body: string }> = {
   wrong: {
@@ -36,8 +35,17 @@ const SAL_RESPONSES: Record<Exclude<SalVote, null>, { heading: string; body: str
 };
 
 export function OverviewInteractive() {
-  const { markCheckpoint } = useCourseProgress();
-  const [salVote, setSalVote] = useState<SalVote>(null);
+  const {
+    state,
+    markCheckpoint,
+    setSalVote,
+    communityStats,
+    statsConfigured,
+    authConfigured,
+    user,
+  } = useCourseProgress();
+  const salVote = state.salVote;
+  const salPoll = communityStats.salPoll;
   const [activeAct, setActiveAct] = useState<1 | 2 | 3>(1);
   const [chapterFilter, setChapterFilter] = useState<0 | 1 | 2 | 3>(0);
   const [query, setQuery] = useState("");
@@ -151,7 +159,6 @@ export function OverviewInteractive() {
                 type="button"
                 onClick={() => {
                   setSalVote(opt.id);
-                  markCheckpoint("overview-sal-poll");
                 }}
                 className={`cursor-pointer rounded-full border px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
                   salVote === opt.id
@@ -165,13 +172,64 @@ export function OverviewInteractive() {
           </div>
 
           {salVote ? (
-            <div className="border border-pine bg-ivory p-4 callout-diag animate-slide-reveal">
-              <div className="text-sm font-extrabold text-pine">
-                {SAL_RESPONSES[salVote].heading}
+            <div className="space-y-3 border border-pine bg-ivory p-4 callout-diag animate-slide-reveal">
+              <div>
+                <div className="text-sm font-extrabold text-pine">
+                  {SAL_RESPONSES[salVote].heading}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-stone">
+                  {SAL_RESPONSES[salVote].body}
+                </p>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-stone">
-                {SAL_RESPONSES[salVote].body}
-              </p>
+
+              {(statsConfigured || salPoll.total > 0) && (
+                <div className="space-y-2 border-t border-hairline pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="micro-label text-pine">Community Verdict</span>
+                    <span className="text-[11px] font-semibold text-stone">
+                      {salPoll.total} signed-in {salPoll.total === 1 ? "vote" : "votes"}
+                    </span>
+                  </div>
+                  {salPoll.total > 0 ? (
+                    <div className="space-y-1.5">
+                      {(
+                        [
+                          { id: "wrong", label: "Morally wrong", count: salPoll.wrong },
+                          { id: "gross", label: "Gross, not immoral", count: salPoll.gross },
+                          { id: "fine", label: "Totally fine", count: salPoll.fine },
+                        ] as const
+                      ).map((row) => {
+                        const pct = Math.round((row.count / salPoll.total) * 100);
+                        return (
+                          <div key={row.id} className="space-y-0.5">
+                            <div className="flex justify-between text-[11px] font-bold text-charcoal">
+                              <span>{row.label}</span>
+                              <span>{pct}%</span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full border border-charcoal/40 bg-parchment">
+                              <div
+                                className={`h-full transition-all duration-300 ${
+                                  row.id === salVote ? "bg-pine" : "bg-ochre"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-stone">
+                      No signed-in votes recorded yet.
+                    </p>
+                  )}
+                  {authConfigured && !user && (
+                    <p className="text-[11px] font-medium text-stone">
+                      Sign in from the header to count your vote in the community tally.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div className="border border-hairline bg-ivory/80 p-3.5 text-xs font-medium text-stone callout-diag">

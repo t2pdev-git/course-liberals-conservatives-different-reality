@@ -28,6 +28,9 @@ export function QuizModule() {
     setQuizStepIndex,
     completeQuiz,
     resetQuiz,
+    communityStats,
+    authConfigured,
+    user,
   } = useCourseProgress();
   const [activeQuizId, setActiveQuizId] = useState<QuizId>("quiz-1");
 
@@ -175,6 +178,16 @@ export function QuizModule() {
                   style={{ width: `${qPct}%` }}
                 />
               </div>
+              {communityStats.quizzes[quiz.id].completions > 0 && (
+                <div
+                  className={`mt-2 text-[11px] font-semibold ${
+                    isActive ? "text-ivory/85" : "text-stone"
+                  }`}
+                >
+                  Community avg: {communityStats.quizzes[quiz.id].averagePct}% ·{" "}
+                  {communityStats.quizzes[quiz.id].completions} completed
+                </div>
+              )}
             </button>
           );
         })}
@@ -431,6 +444,21 @@ export function QuizModule() {
                   ? "Sharp rider—you spotted the subtle partial-truth traps."
                   : "Solid run! Review any missed items below and retake to lock them in."}
               </p>
+              {communityStats.quizzes[activeQuiz.id].completions > 0 && (
+                <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-full border border-charcoal bg-ivory px-3.5 py-1 text-xs font-bold text-charcoal">
+                  <span>Your score: {activePct}%</span>
+                  <span className="text-stone">vs.</span>
+                  <span className="text-pine">
+                    Community avg: {communityStats.quizzes[activeQuiz.id].averagePct}% (
+                    {communityStats.quizzes[activeQuiz.id].completions} completed)
+                  </span>
+                </div>
+              )}
+              {authConfigured && !user && (
+                <p className="mt-2 text-xs font-medium text-stone">
+                  Sign in from the header to include your score in the community average.
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2">

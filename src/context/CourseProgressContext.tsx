@@ -1,180 +1,68 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  CHECKPOINT_IDS,
+  DEFAULT_STATE,
+  EMPTY_COMMUNITY_STATS,
+  TASTE_PRESETS,
+  TOTAL_CHECKPOINTS,
+  areProgressStatesEqual,
+  mergeProgressStates,
+  sanitizeCommunityStats,
+  sanitizeLoadedState,
+  type CommunityStats,
+  type CourseProgressState,
+  type FoundationId,
+  type QuizId,
+  type SalVote,
+  type TastePreset,
+} from "@/lib/progress";
 
-export type FoundationId =
-  | "care"
-  | "fairness"
-  | "loyalty"
-  | "authority"
-  | "sanctity"
-  | "liberty";
-
-export type QuizId = "quiz-1" | "quiz-2" | "quiz-3";
-
-export type TastePreset = "liberal" | "conservative" | "libertarian" | "balanced";
-
-export const TASTE_PRESETS: Record<TastePreset, Record<FoundationId, number>> = {
-  liberal: {
-    care: 92,
-    fairness: 86,
-    loyalty: 34,
-    authority: 28,
-    sanctity: 26,
-    liberty: 64,
-  },
-  conservative: {
-    care: 68,
-    fairness: 66,
-    loyalty: 74,
-    authority: 76,
-    sanctity: 70,
-    liberty: 72,
-  },
-  libertarian: {
-    care: 52,
-    fairness: 62,
-    loyalty: 32,
-    authority: 24,
-    sanctity: 25,
-    liberty: 96,
-  },
-  balanced: {
-    care: 60,
-    fairness: 60,
-    loyalty: 55,
-    authority: 55,
-    sanctity: 50,
-    liberty: 60,
-  },
+export {
+  CHECKPOINT_IDS,
+  TASTE_PRESETS,
+  TOTAL_CHECKPOINTS,
+  type CommunityStats,
+  type CourseProgressState,
+  type FoundationId,
+  type QuizId,
+  type SalVote,
+  type TastePreset,
 };
-
-export const CHECKPOINT_IDS = {
-  overview: [
-    "overview-sal-poll",
-    "overview-act-tabs",
-    "overview-chapter-explorer",
-  ],
-  act1: [
-    "act1-rule-table",
-    "act1-rationalist-cards",
-    "act1-taboo-tabs",
-    "act1-dumbfounding-refuter",
-    "act1-study-cards",
-    "act1-sliders",
-    "act1-thought-table",
-  ],
-  act2: [
-    "act2-weird-tiles",
-    "act2-ethics-table",
-    "act2-foundation-tabs",
-    "act2-taste-mixer",
-    "act2-jenga-sim",
-    "act2-campaign-table",
-  ],
-  act3: [
-    "act3-chimp-bee-slider",
-    "act3-hive-tabs",
-    "act3-religion-table",
-    "act3-simulation-predictor",
-    "act3-thanksgiving-decoder",
-    "act3-elephant-checklist",
-  ],
-} as const;
-
-export const TOTAL_CHECKPOINTS =
-  CHECKPOINT_IDS.overview.length +
-  CHECKPOINT_IDS.act1.length +
-  CHECKPOINT_IDS.act2.length +
-  CHECKPOINT_IDS.act3.length;
 
 const STORAGE_KEY = "different-reality-progress-v1";
+const SYNC_DEBOUNCE_MS = 600;
 
-export interface CourseProgressState {
-  completedCheckpoints: string[];
-  tasteProfile: Record<FoundationId, number>;
-  quizAnswers: Record<QuizId, Record<string, number>>;
-  quizStep: Record<QuizId, number>;
-  quizCompleted: Record<QuizId, boolean>;
+export interface AuthUser {
+  id: string;
+  email: string | null;
 }
 
-const DEFAULT_STATE: CourseProgressState = {
-  completedCheckpoints: [],
-  tasteProfile: { ...TASTE_PRESETS.balanced },
-  quizAnswers: {
-    "quiz-1": {},
-    "quiz-2": {},
-    "quiz-3": {},
-  },
-  quizStep: {
-    "quiz-1": 0,
-    "quiz-2": 0,
-    "quiz-3": 0,
-  },
-  quizCompleted: {
-    "quiz-1": false,
-    "quiz-2": false,
-    "quiz-3": false,
-  },
-};
-
-function sanitizeLoadedState(raw: unknown): CourseProgressState {
-  if (!raw || typeof raw !== "object") {
-    return DEFAULT_STATE;
-  }
-  const parsed = raw as Partial<CourseProgressState>;
-  const safeProfile: Record<FoundationId, number> = { ...TASTE_PRESETS.balanced };
-  if (parsed.tasteProfile && typeof parsed.tasteProfile === "object") {
-    (Object.keys(safeProfile) as FoundationId[]).forEach((key) => {
-      const value = parsed.tasteProfile?.[key];
-      if (typeof value === "number" && Number.isFinite(value)) {
-        safeProfile[key] = Math.max(0, Math.min(100, Math.round(value)));
-      }
-    });
-  }
-
-  return {
-    completedCheckpoints: Array.isArray(parsed.completedCheckpoints)
-      ? parsed.completedCheckpoints.filter((item): item is string => typeof item === "string")
-      : [],
-    tasteProfile: safeProfile,
-    quizAnswers: {
-      "quiz-1":
-        parsed.quizAnswers?.["quiz-1"] && typeof parsed.quizAnswers["quiz-1"] === "object"
-          ? parsed.quizAnswers["quiz-1"]
-          : {},
-      "quiz-2":
-        parsed.quizAnswers?.["quiz-2"] && typeof parsed.quizAnswers["quiz-2"] === "object"
-          ? parsed.quizAnswers["quiz-2"]
-          : {},
-      "quiz-3":
-        parsed.quizAnswers?.["quiz-3"] && typeof parsed.quizAnswers["quiz-3"] === "object"
-          ? parsed.quizAnswers["quiz-3"]
-          : {},
-    },
-    quizStep: {
-      "quiz-1":
-        typeof parsed.quizStep?.["quiz-1"] === "number" ? parsed.quizStep["quiz-1"] : 0,
-      "quiz-2":
-        typeof parsed.quizStep?.["quiz-2"] === "number" ? parsed.quizStep["quiz-2"] : 0,
-      "quiz-3":
-        typeof parsed.quizStep?.["quiz-3"] === "number" ? parsed.quizStep["quiz-3"] : 0,
-    },
-    quizCompleted: {
-      "quiz-1": Boolean(parsed.quizCompleted?.["quiz-1"]),
-      "quiz-2": Boolean(parsed.quizCompleted?.["quiz-2"]),
-      "quiz-3": Boolean(parsed.quizCompleted?.["quiz-3"]),
-    },
-  };
-}
+export type SyncStatus = "idle" | "syncing" | "saved" | "error";
 
 interface CourseProgressContextValue {
   hydrated: boolean;
   state: CourseProgressState;
+  authConfigured: boolean;
+  authLoading: boolean;
+  user: AuthUser | null;
+  syncStatus: SyncStatus;
+  communityStats: CommunityStats;
+  statsConfigured: boolean;
   markCheckpoint: (id: string) => void;
   toggleCheckpoint: (id: string) => void;
   isCheckpointDone: (id: string) => boolean;
   getSectionProgress: (ids: readonly string[]) => { done: number; total: number; pct: number };
+  setSalVote: (vote: Exclude<SalVote, null>) => void;
   setFoundationScore: (id: FoundationId, value: number) => void;
   applyTastePreset: (preset: TastePreset) => void;
   selectQuizOption: (quizId: QuizId, questionId: string, optionIndex: number) => void;
@@ -182,37 +70,250 @@ interface CourseProgressContextValue {
   completeQuiz: (quizId: QuizId) => void;
   resetQuiz: (quizId: QuizId) => void;
   resetAllProgress: () => void;
+  sendMagicLink: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  signOut: () => Promise<void>;
+  refreshCommunityStats: () => Promise<void>;
 }
 
 const CourseProgressContext = createContext<CourseProgressContextValue | null>(null);
+
+function getStatsFingerprint(state: CourseProgressState): string {
+  return JSON.stringify({
+    salVote: state.salVote,
+    tasteCustomized: state.tasteCustomized,
+    tasteProfile: state.tasteProfile,
+    quizCompleted: state.quizCompleted,
+  });
+}
+
+function cloneDefaultState(): CourseProgressState {
+  return {
+    completedCheckpoints: [],
+    salVote: null,
+    tasteProfile: { ...TASTE_PRESETS.balanced },
+    tasteCustomized: false,
+    quizAnswers: { "quiz-1": {}, "quiz-2": {}, "quiz-3": {} },
+    quizStep: { "quiz-1": 0, "quiz-2": 0, "quiz-3": 0 },
+    quizCompleted: { "quiz-1": false, "quiz-2": false, "quiz-3": false },
+  };
+}
 
 export function CourseProgressProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<CourseProgressState>(DEFAULT_STATE);
   const [hydrated, setHydrated] = useState(false);
 
+  const [authConfigured, setAuthConfigured] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+
+  const [communityStats, setCommunityStats] = useState<CommunityStats>(EMPTY_COMMUNITY_STATS);
+  const [statsConfigured, setStatsConfigured] = useState(false);
+
+  const latestStateRef = useRef<CourseProgressState>(DEFAULT_STATE);
+  const cloudReadyRef = useRef(false);
+  const lastSyncedRef = useRef<CourseProgressState | null>(null);
+  const lastStatsFingerprintRef = useRef<string>("");
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
+    latestStateRef.current = state;
+  }, [state]);
+
+  const refreshCommunityStats = useCallback(async () => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setState(sanitizeLoadedState(parsed));
-      }
+      const res = await fetch("/api/stats", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        configured?: boolean;
+        stats?: unknown;
+      };
+      setStatsConfigured(Boolean(data.configured));
+      setCommunityStats(sanitizeCommunityStats(data.stats));
     } catch {
-      // Ignore malformed storage or unavailable localStorage
-    } finally {
-      setHydrated(true);
+      // Keep last known stats on transient network failure.
     }
   }, []);
 
+  // Hydrate localStorage immediately, then check auth & community stats.
+  useEffect(() => {
+    let active = true;
+    let initialLocalState = cloneDefaultState();
+
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        initialLocalState = sanitizeLoadedState(JSON.parse(saved));
+        latestStateRef.current = initialLocalState;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setState(initialLocalState);
+      }
+    } catch {
+      // Ignore malformed storage or unavailable localStorage.
+    } finally {
+      setHydrated(true);
+    }
+
+    async function bootstrapBackend() {
+      try {
+        const [meRes, statsRes] = await Promise.all([
+          fetch("/api/auth/me", { cache: "no-store" }),
+          fetch("/api/stats", { cache: "no-store" }),
+        ]);
+
+        if (!active) return;
+
+        if (statsRes.ok) {
+          const statsData = (await statsRes.json()) as {
+            configured?: boolean;
+            stats?: unknown;
+          };
+          setStatsConfigured(Boolean(statsData.configured));
+          setCommunityStats(sanitizeCommunityStats(statsData.stats));
+        }
+
+        if (!meRes.ok) {
+          setAuthLoading(false);
+          return;
+        }
+
+        const meData = (await meRes.json()) as {
+          configured?: boolean;
+          user?: AuthUser | null;
+        };
+
+        setAuthConfigured(Boolean(meData.configured));
+        const currentUser = meData.user ?? null;
+        setUser(currentUser);
+
+        if (!meData.configured || !currentUser) {
+          setAuthLoading(false);
+          return;
+        }
+
+        setSyncStatus("syncing");
+        const progressRes = await fetch("/api/progress", { cache: "no-store" });
+        if (!active) return;
+
+        if (progressRes.ok) {
+          const progressData = (await progressRes.json()) as {
+            state?: unknown;
+          };
+          const cloudState = progressData.state
+            ? sanitizeLoadedState(progressData.state)
+            : null;
+          const localNow = latestStateRef.current;
+          const merged = cloudState
+            ? mergeProgressStates(localNow, cloudState)
+            : localNow;
+
+          latestStateRef.current = merged;
+          setState(merged);
+          lastStatsFingerprintRef.current = getStatsFingerprint(merged);
+
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+          } catch {
+            // Ignore storage quota errors.
+          }
+
+          if (!cloudState || !areProgressStatesEqual(merged, cloudState)) {
+            const putRes = await fetch("/api/progress", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ state: merged }),
+            });
+            if (!active) return;
+            if (putRes.ok) {
+              lastSyncedRef.current = merged;
+              setSyncStatus("saved");
+              await refreshCommunityStats();
+            } else {
+              lastSyncedRef.current = cloudState;
+              setSyncStatus("error");
+            }
+          } else {
+            lastSyncedRef.current = cloudState;
+            setSyncStatus("saved");
+          }
+        } else {
+          setSyncStatus("error");
+        }
+
+        cloudReadyRef.current = true;
+      } catch {
+        if (active) {
+          setSyncStatus("error");
+        }
+      } finally {
+        if (active) {
+          setAuthLoading(false);
+        }
+      }
+    }
+
+    void bootstrapBackend();
+
+    return () => {
+      active = false;
+    };
+  }, [refreshCommunityStats]);
+
+  // Persist locally on every change after hydration.
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota errors.
     }
   }, [state, hydrated]);
+
+  // Debounced sync to Supabase via /api/progress when signed in.
+  useEffect(() => {
+    if (!hydrated || !user || !cloudReadyRef.current) return;
+    if (lastSyncedRef.current && areProgressStatesEqual(state, lastSyncedRef.current)) {
+      return;
+    }
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    const snapshot = state;
+    const nextFingerprint = getStatsFingerprint(snapshot);
+
+    debounceTimerRef.current = setTimeout(() => {
+      void (async () => {
+        setSyncStatus("syncing");
+        try {
+          const res = await fetch("/api/progress", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: snapshot }),
+          });
+          if (!res.ok) {
+            setSyncStatus("error");
+            return;
+          }
+          lastSyncedRef.current = snapshot;
+          setSyncStatus("saved");
+          if (nextFingerprint !== lastStatsFingerprintRef.current) {
+            lastStatsFingerprintRef.current = nextFingerprint;
+            await refreshCommunityStats();
+          }
+        } catch {
+          setSyncStatus("error");
+        }
+      })();
+    }, SYNC_DEBOUNCE_MS);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [state, hydrated, user, refreshCommunityStats]);
 
   const markCheckpoint = useCallback((id: string) => {
     setState((prev) => {
@@ -251,10 +352,24 @@ export function CourseProgressProvider({ children }: { children: React.ReactNode
     [state.completedCheckpoints]
   );
 
+  const setSalVote = useCallback((vote: Exclude<SalVote, null>) => {
+    setState((prev) => {
+      const completedCheckpoints = prev.completedCheckpoints.includes("overview-sal-poll")
+        ? prev.completedCheckpoints
+        : [...prev.completedCheckpoints, "overview-sal-poll"];
+      return {
+        ...prev,
+        salVote: vote,
+        completedCheckpoints,
+      };
+    });
+  }, []);
+
   const setFoundationScore = useCallback((id: FoundationId, value: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(value)));
     setState((prev) => ({
       ...prev,
+      tasteCustomized: true,
       tasteProfile: {
         ...prev.tasteProfile,
         [id]: clamped,
@@ -265,6 +380,7 @@ export function CourseProgressProvider({ children }: { children: React.ReactNode
   const applyTastePreset = useCallback((preset: TastePreset) => {
     setState((prev) => ({
       ...prev,
+      tasteCustomized: true,
       tasteProfile: { ...TASTE_PRESETS[preset] },
     }));
   }, []);
@@ -272,7 +388,6 @@ export function CourseProgressProvider({ children }: { children: React.ReactNode
   const selectQuizOption = useCallback(
     (quizId: QuizId, questionId: string, optionIndex: number) => {
       setState((prev) => {
-        // Lock answer once chosen so feedback is earned
         if (Object.prototype.hasOwnProperty.call(prev.quizAnswers[quizId], questionId)) {
           return prev;
         }
@@ -330,22 +445,94 @@ export function CourseProgressProvider({ children }: { children: React.ReactNode
   }, []);
 
   const resetAllProgress = useCallback(() => {
-    setState(DEFAULT_STATE);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+
+    const fresh = cloneDefaultState();
+    latestStateRef.current = fresh;
+    lastSyncedRef.current = user ? fresh : null;
+    lastStatsFingerprintRef.current = getStatsFingerprint(fresh);
+    setState(fresh);
+
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
-      // Ignore storage errors
+      // Ignore storage errors.
+    }
+
+    if (user) {
+      setSyncStatus("syncing");
+      void (async () => {
+        try {
+          const res = await fetch("/api/progress", { method: "DELETE" });
+          if (res.ok) {
+            setSyncStatus("saved");
+            await refreshCommunityStats();
+          } else {
+            setSyncStatus("error");
+          }
+        } catch {
+          setSyncStatus("error");
+        }
+      })();
+    }
+  }, [user, refreshCommunityStats]);
+
+  const sendMagicLink = useCallback(async (email: string) => {
+    try {
+      const next = typeof window !== "undefined" ? window.location.pathname : "/";
+      const res = await fetch("/api/auth/magic-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, next }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        return {
+          ok: false,
+          error: data.error || "Could not send sign-in link. Please try again.",
+        };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "Network error. Please try again." };
     }
   }, []);
+
+  const signOut = useCallback(async () => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    try {
+      await fetch("/api/auth/signout", { method: "POST" });
+    } catch {
+      // Clear local session state even if network call fails.
+    }
+    cloudReadyRef.current = false;
+    lastSyncedRef.current = null;
+    setUser(null);
+    setSyncStatus("idle");
+    await refreshCommunityStats();
+  }, [refreshCommunityStats]);
 
   const value = useMemo<CourseProgressContextValue>(
     () => ({
       hydrated,
       state,
+      authConfigured,
+      authLoading,
+      user,
+      syncStatus,
+      communityStats,
+      statsConfigured,
       markCheckpoint,
       toggleCheckpoint,
       isCheckpointDone,
       getSectionProgress,
+      setSalVote,
       setFoundationScore,
       applyTastePreset,
       selectQuizOption,
@@ -353,14 +540,24 @@ export function CourseProgressProvider({ children }: { children: React.ReactNode
       completeQuiz,
       resetQuiz,
       resetAllProgress,
+      sendMagicLink,
+      signOut,
+      refreshCommunityStats,
     }),
     [
       hydrated,
       state,
+      authConfigured,
+      authLoading,
+      user,
+      syncStatus,
+      communityStats,
+      statsConfigured,
       markCheckpoint,
       toggleCheckpoint,
       isCheckpointDone,
       getSectionProgress,
+      setSalVote,
       setFoundationScore,
       applyTastePreset,
       selectQuizOption,
@@ -368,6 +565,9 @@ export function CourseProgressProvider({ children }: { children: React.ReactNode
       completeQuiz,
       resetQuiz,
       resetAllProgress,
+      sendMagicLink,
+      signOut,
+      refreshCommunityStats,
     ]
   );
 

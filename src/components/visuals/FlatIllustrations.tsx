@@ -225,9 +225,11 @@ export function ThreeEthicsSvg({ className = "w-full h-auto" }: { className?: st
  */
 export function MoralPaletteSvg({
   profile,
+  communityAverage = null,
   className = "w-full h-auto",
 }: {
   profile: Record<FoundationId, number>;
+  communityAverage?: Record<FoundationId, number> | null;
   className?: string;
 }) {
   const chartTop = 36;
@@ -241,9 +243,30 @@ export function MoralPaletteSvg({
       viewBox="0 0 560 256"
       className={className}
       role="img"
-      aria-label="Interactive bar chart displaying sensitivity scores across the six moral foundations."
+      aria-label={
+        communityAverage
+          ? "Interactive bar chart displaying sensitivity scores across the six moral foundations with community average markers."
+          : "Interactive bar chart displaying sensitivity scores across the six moral foundations."
+      }
     >
       <rect x="0" y="0" width="560" height="256" rx="16" fill="#FBF8F1" stroke="#C7BFA9" strokeWidth="1.5" />
+
+      {communityAverage && (
+        <g>
+          <line
+            x1="408"
+            y1="19"
+            x2="432"
+            y2="19"
+            stroke="#B65A3A"
+            strokeWidth="2.5"
+            strokeDasharray="4 3"
+          />
+          <text x="438" y="23" fill="#474642" fontSize="10" fontWeight="700">
+            Community avg
+          </text>
+        </g>
+      )}
 
       {/* Horizontal guide lines */}
       {[0, 25, 50, 75, 100].map((tick) => {
@@ -272,6 +295,11 @@ export function MoralPaletteSvg({
         const barH = Math.max(4, (value / 100) * chartHeight);
         const x = startX + idx * colGap;
         const y = chartBottom - barH;
+        const avgValue = communityAverage ? communityAverage[f.id] : null;
+        const avgY =
+          typeof avgValue === "number"
+            ? chartBottom - (Math.max(0, Math.min(100, avgValue)) / 100) * chartHeight
+            : null;
         return (
           <g key={f.id}>
             <rect
@@ -284,6 +312,17 @@ export function MoralPaletteSvg({
               stroke="#222222"
               strokeWidth="1.5"
             />
+            {avgY !== null && (
+              <line
+                x1={x - 6}
+                y1={avgY}
+                x2={x + 56}
+                y2={avgY}
+                stroke="#B65A3A"
+                strokeWidth="2.5"
+                strokeDasharray="4 3"
+              />
+            )}
             <text
               x={x + 25}
               y={y - 8}
