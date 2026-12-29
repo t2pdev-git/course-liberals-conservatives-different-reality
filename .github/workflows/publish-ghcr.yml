@@ -1,4 +1,4 @@
-name: Build and Push to GHCR
+name: Build, Push, and Deploy to Azure
 
 on:
   push:
@@ -11,13 +11,18 @@ concurrency:
   group: publish-ghcr-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  packages: write
+env:
+  AZURE_CONTAINER_APP_NAME: app-liberals-vs-conservatives
+  AZURE_RESOURCE_GROUP: rg-liberals-vs-conservatives
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_ref: ${{ steps.image.outputs.ref }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,3 +56,42 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Resolve pushed SHA image reference
+        id: image
+        env:
+          META_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          SHA_TAG=$(printf '%s\n' "$META_TAGS" | grep ':sha-' | head -n 1)
+          if [ -z "$SHA_TAG" ]; then
+            echo "Could not resolve pushed :sha- image tag" >&2
+            exit 1
+          fi
+          echo "ref=${SHA_TAG}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: production
+      url: https://app-liberals-vs-conservatives.purpleriver-32571df3.westus3.azurecontainerapps.io
+    steps:
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy image to Azure Container Apps
+        env:
+          IMAGE_REF: ${{ needs.build-and-push.outputs.image_ref }}
+        run: |
+          az extension add --name containerapp --upgrade --yes
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$IMAGE_REF"
