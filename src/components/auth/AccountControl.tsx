@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Cloud, CloudOff, LogIn, LogOut, Mail, X } from "lucide-react";
 import { useCourseProgress } from "@/context/CourseProgressContext";
 
@@ -29,13 +30,18 @@ export function AccountControl() {
 
   useEffect(() => {
     if (!modalOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [modalOpen]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -129,17 +135,19 @@ export function AccountControl() {
           </button>
         ))}
 
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/50 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="magic-link-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setModalOpen(false);
-          }}
-        >
-          <div className="relative w-full max-w-md border border-charcoal bg-ivory p-6 card-diag-a">
+      {modalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-charcoal/50 p-4 backdrop-blur-[2px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="magic-link-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setModalOpen(false);
+            }}
+          >
+            <div className="relative my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto border border-charcoal bg-ivory p-6 card-diag-a">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
@@ -232,8 +240,9 @@ export function AccountControl() {
               )}
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }
